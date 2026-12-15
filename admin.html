@@ -244,6 +244,12 @@
           <tbody id="ov-recent"><tr><td colspan="4" style="color:var(--text-muted)">Loading…</td></tr></tbody>
         </table>
       </div>
+      <div class="admin-card">
+        <h3>Speed up the site</h3>
+        <p style="font-size:0.85rem;color:var(--text-muted);margin-bottom:14px">Creates small versions of your existing photos so visitors download much less. Run once (safe to repeat).</p>
+        <button class="btn-save" id="bf-btn" onclick="backfillThumbs()">Optimize existing photos</button>
+        <span id="bf-out" style="margin-left:12px;font-size:0.82rem;color:var(--text-muted)"></span>
+      </div>
     </div>
 
     <!-- New Post -->
@@ -524,6 +530,30 @@
           <input type="range" min="14" max="20" value="16" id="size-slider" oninput="applySize(this.value)" style="width:100%;accent-color:var(--accent);margin-top:8px">
         </div>
       </div>
+      <div class="admin-card">
+        <h3>🍂 Seasons &amp; occasions</h3>
+        <div class="field">
+          <label>Seasonal touch — today: <span id="season-today">…</span></label>
+          <select id="season-mode" onchange="previewSeason()">
+            <option value="auto">Automatic (follows the calendar)</option>
+            <option value="spring">Spring ✿</option>
+            <option value="summer">Summer ☀</option>
+            <option value="autumn">Autumn ❦</option>
+            <option value="winter">Winter ❄</option>
+            <option value="valentine">Valentine ♥</option>
+            <option value="halloween">Halloween ☾</option>
+            <option value="christmas">Christmas ✦</option>
+            <option value="off">Off</option>
+          </select>
+        </div>
+        <div class="field">
+          <label style="display:flex;align-items:center;gap:10px;cursor:pointer">
+            <input type="checkbox" id="season-fx" checked onchange="previewSeason()" style="accent-color:var(--accent);width:auto;padding:0">
+            Gentle falling particles (petals, leaves, snow...)
+          </label>
+        </div>
+        <p style="font-size:.8rem;color:var(--text-muted)">Automatic: Valentine (Feb 1-14), Spring (Mar 20), Summer (Jun 21), Autumn (Sep 23), Halloween (Oct 20-31), Christmas (Dec 10-26), Winter (Dec 21 onwards). Visitors with reduced-motion settings only see the small glyph.</p>
+      </div>
       <div style="padding:0 4px">
         <button class="btn-save" onclick="saveDesign()">Save Design</button>
       </div>
@@ -720,7 +750,7 @@ async function loadPane(name) {
   if (name === 'subscribers')     await loadSubscribers();
   if (name === 'about-settings')  await loadAboutForm();
   if (name === 'site-settings')   await loadSiteForm();
-  if (name === 'design-settings') loadDesignState();
+  if (name === 'design-settings') { loadDesignState(); loadSeasonState(); }
   if (name === 'comments')        await loadComments('pending');
   if (name === 'analytics')       await loadAnalytics();
   if (name === 'social')          spRender();
@@ -978,6 +1008,40 @@ function pe_draw() {
   });
 })();
 
+
+// ── Thumbnails (cards load ~25 KB instead of ~150 KB → saves Supabase egress) ──
+function thumbPath(path) { return path.replace(/\.jpg$/i, '_t.jpg'); }
+async function uploadThumb(source, path) {
+  const w = 480, h = Math.round(w * source.height / source.width);
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  c.getContext('2d').drawImage(source, 0, 0, w, h);
+  const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.75));
+  return _sb.storage.from('Medias').upload(thumbPath(path), blob, { upsert: true, contentType: 'image/jpeg', cacheControl: '31536000' });
+}
+async function backfillThumbs() {
+  const btn = document.getElementById('bf-btn'), out = document.getElementById('bf-out');
+  btn.disabled = true; out.textContent = 'Working…';
+  const { data: posts } = await _sb.from('posts').select('id,photo_url');
+  const marker = '/object/public/Medias/';
+  let done = 0, failed = 0;
+  for (const p of (posts || [])) {
+    if (!p.photo_url || !p.photo_url.includes(marker)) continue;
+    const path = decodeURIComponent(p.photo_url.split(marker)[1].split('?')[0]);
+    if (!/^uploads\/[^/]+\.jpg$/i.test(path)) continue;
+    try {
+      const blob = await (await fetch(p.photo_url)).blob();
+      const bmp = await createImageBitmap(blob);
+      const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height;
+      c.getContext('2d').drawImage(bmp, 0, 0);
+      const { error } = await uploadThumb(c, path);
+      if (error) throw error;
+      done++; out.textContent = done + ' done…';
+    } catch (e) { failed++; console.error(e); }
+  }
+  out.textContent = '✓ ' + done + ' thumbnail(s) created' + (failed ? ', ' + failed + ' failed' : '') + '.';
+  btn.disabled = false;
+}
+
 async function applyPhotoEditor() {
   if (!pe_state) return;
   const { labelId, thumbId, urlFieldId } = pe_state;
@@ -987,7 +1051,7 @@ async function applyPhotoEditor() {
   const canvas = document.getElementById('pe-canvas');
   canvas.toBlob(async (blob) => {
     const path = `uploads/${Date.now()}.jpg`;
-    const { error } = await _sb.storage.from('Medias').upload(path, blob, { upsert: true, contentType: 'image/jpeg' });
+    const { error } = await _sb.storage.from('Medias').upload(path, blob, { upsert: true, contentType: 'image/jpeg', cacheControl: '31536000' });
     document.getElementById('pe-apply').disabled = false;
     if (error) {
       showToast('Upload failed. Check Supabase Storage.');
@@ -995,6 +1059,7 @@ async function applyPhotoEditor() {
       console.error(error);
       return;
     }
+    await uploadThumb(canvas, path);
     const { data } = _sb.storage.from('Medias').getPublicUrl(path);
     document.getElementById(urlFieldId).value = data.publicUrl;
     const thumb = document.getElementById(thumbId);
@@ -1028,9 +1093,35 @@ async function saveDesign() {
   const theme = localStorage.getItem('kfm_theme') || 'd1';
   const font  = localStorage.getItem('kfm_font')  || 'cormorant';
   const size  = localStorage.getItem('kfm_size')  || '16';
-  const { error } = await _sb.from('settings').update({ theme, font, font_size: size }).eq('id',1);
+  const season_mode = document.getElementById('season-mode').value;
+  const season_fx   = document.getElementById('season-fx').checked;
+  let { error } = await _sb.from('settings').update({ theme, font, font_size: size, season_mode, season_fx }).eq('id',1);
+  if (error && /season/i.test(error.message || '')) {
+    // season columns not created yet: still save the rest of the design
+    ({ error } = await _sb.from('settings').update({ theme, font, font_size: size }).eq('id',1));
+    if (error) { showToast('Error saving design.'); return; }
+    showToast('Design saved. Run the season SQL to save the seasonal touch.');
+    return;
+  }
   if (error) { showToast('Error saving design.'); return; }
+  KFM_Season.save({ mode: season_mode, fx: season_fx });
   showToast('Design saved — visible to all visitors ✦');
+}
+function previewSeason() {
+  const mode = document.getElementById('season-mode').value;
+  const fx = document.getElementById('season-fx').checked;
+  KFM_Season.save({ mode, fx });
+  KFM_Season.apply({ mode, fx });
+  const k = KFM_Season.auto();
+  document.getElementById('season-today').textContent = KFM_Season.LIST[k].label + ' ' + KFM_Season.LIST[k].glyph;
+}
+async function loadSeasonState() {
+  const { data } = await _sb.from('settings').select('*').eq('id',1).single();
+  const cfg = { mode: (data && data.season_mode) || 'auto', fx: !(data && data.season_fx === false) };
+  document.getElementById('season-mode').value = cfg.mode;
+  document.getElementById('season-fx').checked = cfg.fx;
+  const k = KFM_Season.auto();
+  document.getElementById('season-today').textContent = KFM_Season.LIST[k].label + ' ' + KFM_Season.LIST[k].glyph;
 }
 function loadDesignState() {
   const theme = localStorage.getItem('kfm_theme') || 'd1';

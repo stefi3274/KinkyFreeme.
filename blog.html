@@ -141,7 +141,7 @@
     const sections = JOURNAL_CATS.map(cat => {
       const catPosts = posts.filter(p => p.tag === cat.key);
       if (!catPosts.length) return '';
-      const preview = catPosts.slice(0, 6);
+      const preview = catPosts.slice(0, 3);
       return `
         <div class="category-section" id="cat-${cat.key}" style="--cat:${KFM.tagColor(cat.key)}">
           <div class="category-section-head">
@@ -173,7 +173,7 @@
               </div>
             </div>
           </div>
-          <div class="blog-grid">${other.slice(0,6).map(buildCard).join('')}</div>
+          <div class="blog-grid">${other.slice(0,3).map(buildCard).join('')}</div>
         </div>` : '';
 
     container.innerHTML = sections + otherSection;
@@ -188,7 +188,7 @@
     document.getElementById('hero-sub').textContent = cat ? cat.desc : '';
 
     const container = document.getElementById('journal-sections');
-    container.innerHTML = '<p style="color:var(--text-muted);padding:0 48px">Loading…</p>';
+    if (!allPosts) container.innerHTML = '<p style="color:var(--text-muted);padding:0 48px">Loading…</p>';
 
     const posts = await fetchAllPosts();
     const catPosts = posts.filter(p => p.tag === tag);
@@ -207,10 +207,43 @@
     initScrollReveal();
   }
 
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  let viewToken = 0;
   async function renderView(tag) {
+    const token = ++viewToken;
     setActiveTab(tag);
-    if (tag) await renderCategory(tag);
-    else await renderGrouped();
+    const box  = document.getElementById('journal-sections');
+    const hero = document.querySelector('.page-hero');
+    const heroEls = hero.querySelectorAll('.page-hero-title, .page-hero-sub');
+    const first = !box.dataset.ready;
+    const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    // 1. gently fade the current view out
+    if (!first && !calm) {
+      box.classList.remove('view-in'); box.classList.add('view-out');
+      heroEls.forEach(el => el.animate([{opacity:1,transform:'none'},{opacity:0,transform:'translateY(-6px)'}], {duration:190,fill:'forwards',easing:'ease'}));
+      await sleep(190);
+    }
+    // 2. tint the hero with the category colour
+    if (tag && CAT_BY_KEY[tag]) { hero.dataset.cat = tag; hero.style.setProperty('--cat', CAT_BY_KEY[tag].color); }
+    else { delete hero.dataset.cat; hero.style.removeProperty('--cat'); }
+    // 3. build the new view
+    if (tag) await renderCategory(tag); else await renderGrouped();
+    if (token !== viewToken) return;           // a newer click took over
+    box.dataset.ready = '1';
+    // 4. fade it in, sections one after the other
+    box.classList.remove('view-out');
+    if (!calm) {
+      heroEls.forEach(el => { el.getAnimations().filter(a => a instanceof CSSAnimation === false).forEach(a => a.cancel());
+        el.animate([{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}], {duration:420,easing:'cubic-bezier(.2,.7,.2,1)'}); });
+      void box.offsetWidth; box.classList.add('view-in');
+    }
+    // 5. bring the top of the list back into view if the reader was far down
+    if (!first) {
+      const tabs = document.getElementById('journal-tabs');
+      const top = tabs.getBoundingClientRect().top + window.scrollY - 80;
+      if (window.scrollY > top + 40) window.scrollTo({ top, behavior: calm ? 'auto' : 'smooth' });
+    }
   }
 
   window.addEventListener('popstate', (e) => {

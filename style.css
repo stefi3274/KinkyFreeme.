@@ -828,10 +828,99 @@ button { cursor: pointer; }
 .journal-tab.active,
 .journal-tab.active[data-tag]:not([data-tag=""]) { background: var(--cat); border-color: var(--cat); color: #fff; }
 
-/* ── Category images (replace emoji icons) ───────────── */
-.cat-img { display:block; width:100%; height:100%; object-fit:cover; border-radius:50%; }
-.category-card .cat-icon { width: 84px; height: 84px; overflow: hidden; background: #000; padding: 0; }
-.category-section-icon { width: 54px; height: 54px; overflow: hidden; background: #000; }
-.journal-tab { display: inline-flex; align-items: center; gap: 8px; }
-.journal-tab .cat-img { width: 22px; height: 22px; flex-shrink: 0; }
-.page-hero-title .cat-img { display:inline-block; width: 0.8em; height: 0.8em; vertical-align: -0.08em; margin-right: 0.15em; }
+
+/* ── Seasons ───────────────────────────────────────────── */
+.season-badge {
+  display: inline-block; margin-left: 10px; font-style: normal;
+  font-size: 0.8rem; line-height: 1; vertical-align: 0.18em;
+  color: var(--season, var(--accent));
+  text-shadow: 0 0 10px color-mix(in srgb, var(--season, var(--accent)) 70%, transparent);
+  animation: season-pulse 4.5s ease-in-out infinite;
+}
+@keyframes season-pulse {
+  0%,100% { opacity: .75; transform: scale(1); }
+  50%     { opacity: 1;   transform: scale(1.18); }
+}
+/* soft halo at the top of every page, tinted by the season */
+html[data-season] body::before {
+  content: ''; position: fixed; inset: 0 0 auto 0; height: 46vh; z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(70% 100% at 50% 0%, color-mix(in srgb, var(--season) 16%, transparent), transparent 72%);
+}
+#season-fx { position: fixed; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
+#season-fx i {
+  position: absolute; top: -6vh; left: var(--x); display: block;
+  font-style: normal; opacity: 0; will-change: transform, opacity;
+  animation: season-fall var(--d) linear var(--dl) infinite;
+  transform: scale(var(--s));
+}
+@keyframes season-fall {
+  0%   { opacity: 0;   transform: translate3d(0, 0, 0) rotate(0) scale(var(--s)); }
+  10%  { opacity: .7; }
+  90%  { opacity: .7; }
+  100% { opacity: 0;   transform: translate3d(var(--dr), 110vh, 0) rotate(var(--rt)) scale(var(--s)); }
+}
+/* rising variants */
+#season-fx[data-fx="sun"] i, #season-fx[data-fx="ember"] i, #season-fx[data-fx="heart"] i {
+  top: auto; bottom: -6vh; animation-name: season-rise;
+}
+@keyframes season-rise {
+  0%   { opacity: 0;   transform: translate3d(0, 0, 0) rotate(0) scale(var(--s)); }
+  12%  { opacity: .65; }
+  88%  { opacity: .65; }
+  100% { opacity: 0;   transform: translate3d(var(--dr), -110vh, 0) rotate(calc(var(--rt) / 3)) scale(var(--s)); }
+}
+#season-fx[data-fx="petal"] i { width: 11px; height: 14px; background: #f4b6cb; border-radius: 150% 0 150% 0; box-shadow: 0 0 8px rgba(244,182,203,.6); }
+#season-fx[data-fx="leaf"]  i { width: 13px; height: 16px; background: linear-gradient(135deg,#e08a2e,#a8451d); border-radius: 0 100% 0 100%; }
+#season-fx[data-fx="snow"]  i { width: 7px; height: 7px; background: #fff; border-radius: 50%; box-shadow: 0 0 8px 2px rgba(255,255,255,.55); }
+#season-fx[data-fx="sun"]   i { width: 6px; height: 6px; background: #ffd25e; border-radius: 50%; box-shadow: 0 0 12px 4px rgba(255,210,94,.55); }
+#season-fx[data-fx="ember"] i { width: 5px; height: 5px; background: #ff9a3c; border-radius: 50%; box-shadow: 0 0 10px 3px rgba(255,140,40,.6); }
+#season-fx[data-fx="heart"] i { color: #e0426b; font-size: 14px; text-shadow: 0 0 10px rgba(224,66,107,.6); }
+@media (prefers-reduced-motion: reduce) {
+  .season-badge { animation: none; }
+}
+
+
+/* ── Smooth category transitions ───────────────────────── */
+#journal-sections { transition: opacity .19s ease, transform .19s ease; }
+#journal-sections.view-out { opacity: 0; transform: translateY(10px); }
+.page-hero-title em, .page-hero-label { transition: color .45s ease; }
+.page-hero[data-cat] .page-hero-label,
+.page-hero[data-cat] .page-hero-title em { color: var(--cat); }
+#journal-sections.view-in .category-section,
+#journal-sections.view-in .journal-header-row { animation: view-rise .55s cubic-bezier(.2,.7,.2,1) both; }
+#journal-sections.view-in .category-section:nth-child(2) { animation-delay: .08s; }
+#journal-sections.view-in .category-section:nth-child(3) { animation-delay: .16s; }
+#journal-sections.view-in .category-section:nth-child(4) { animation-delay: .24s; }
+#journal-sections.view-in .category-section:nth-child(n+5) { animation-delay: .3s; }
+@keyframes view-rise {
+  from { opacity: 0; transform: translateY(18px); }
+  to   { opacity: 1; transform: none; }
+}
+.journal-tab { transition: background .3s ease, color .3s ease, border-color .3s ease, transform .2s ease, box-shadow .3s ease; }
+.journal-tab:hover { transform: translateY(-2px); }
+.journal-tab.active { box-shadow: 0 6px 18px color-mix(in srgb, var(--cat) 35%, transparent); }
+@media (prefers-reduced-motion: reduce) {
+  #journal-sections { transition: none; }
+  #journal-sections.view-in .category-section, #journal-sections.view-in .journal-header-row { animation: none; }
+}
+
+
+/* ── Card halo (light follows the pointer) ─────────────── */
+.blog-card, .category-card { position: relative; }
+.blog-card::after, .category-card::after {
+  content: ''; position: absolute; inset: 0; z-index: 3; pointer-events: none;
+  opacity: 0; transition: opacity .35s ease;
+  background: radial-gradient(240px circle at var(--mx, 50%) var(--my, 30%),
+              color-mix(in srgb, var(--cat, var(--accent)) 17%, transparent), transparent 70%);
+}
+.blog-card:hover { box-shadow: 0 14px 38px color-mix(in srgb, var(--cat, var(--accent)) 26%, transparent), 0 0 0 1px color-mix(in srgb, var(--cat, var(--accent)) 38%, transparent); }
+@media (hover: hover) {
+  .blog-card:hover::after, .category-card:hover::after { opacity: 1; }
+}
+@media (hover: none) {
+  .blog-card:active::after, .category-card:active::after { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .blog-card::after, .category-card::after { transition: none; }
+}
