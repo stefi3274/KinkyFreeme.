@@ -847,8 +847,8 @@ html[data-season] body::before {
   pointer-events: none;
   background: radial-gradient(70% 100% at 50% 0%, color-mix(in srgb, var(--season) 16%, transparent), transparent 72%);
 }
-#season-fx { position: fixed; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
-#season-fx i {
+#season-particles { position: fixed; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
+#season-particles i {
   position: absolute; top: -6vh; left: var(--x); display: block;
   font-style: normal; opacity: 0; will-change: transform, opacity;
   animation: season-fall var(--d) linear var(--dl) infinite;
@@ -861,7 +861,7 @@ html[data-season] body::before {
   100% { opacity: 0;   transform: translate3d(var(--dr), 110vh, 0) rotate(var(--rt)) scale(var(--s)); }
 }
 /* rising variants */
-#season-fx[data-fx="sun"] i, #season-fx[data-fx="ember"] i, #season-fx[data-fx="heart"] i {
+#season-particles[data-fx="sun"] i, #season-particles[data-fx="ember"] i, #season-particles[data-fx="heart"] i {
   top: auto; bottom: -6vh; animation-name: season-rise;
 }
 @keyframes season-rise {
@@ -870,12 +870,12 @@ html[data-season] body::before {
   88%  { opacity: .65; }
   100% { opacity: 0;   transform: translate3d(var(--dr), -110vh, 0) rotate(calc(var(--rt) / 3)) scale(var(--s)); }
 }
-#season-fx[data-fx="petal"] i { width: 11px; height: 14px; background: #f4b6cb; border-radius: 150% 0 150% 0; box-shadow: 0 0 8px rgba(244,182,203,.6); }
-#season-fx[data-fx="leaf"]  i { width: 13px; height: 16px; background: linear-gradient(135deg,#e08a2e,#a8451d); border-radius: 0 100% 0 100%; }
-#season-fx[data-fx="snow"]  i { width: 7px; height: 7px; background: #fff; border-radius: 50%; box-shadow: 0 0 8px 2px rgba(255,255,255,.55); }
-#season-fx[data-fx="sun"]   i { width: 6px; height: 6px; background: #ffd25e; border-radius: 50%; box-shadow: 0 0 12px 4px rgba(255,210,94,.55); }
-#season-fx[data-fx="ember"] i { width: 5px; height: 5px; background: #ff9a3c; border-radius: 50%; box-shadow: 0 0 10px 3px rgba(255,140,40,.6); }
-#season-fx[data-fx="heart"] i { color: #e0426b; font-size: 14px; text-shadow: 0 0 10px rgba(224,66,107,.6); }
+#season-particles[data-fx="petal"] i { width: 11px; height: 14px; background: #f4b6cb; border-radius: 150% 0 150% 0; box-shadow: 0 0 8px rgba(244,182,203,.6); }
+#season-particles[data-fx="leaf"]  i { width: 13px; height: 16px; background: linear-gradient(135deg,#e08a2e,#a8451d); border-radius: 0 100% 0 100%; }
+#season-particles[data-fx="snow"]  i { width: 7px; height: 7px; background: #fff; border-radius: 50%; box-shadow: 0 0 8px 2px rgba(255,255,255,.55); }
+#season-particles[data-fx="sun"]   i { width: 6px; height: 6px; background: #ffd25e; border-radius: 50%; box-shadow: 0 0 12px 4px rgba(255,210,94,.55); }
+#season-particles[data-fx="ember"] i { width: 5px; height: 5px; background: #ff9a3c; border-radius: 50%; box-shadow: 0 0 10px 3px rgba(255,140,40,.6); }
+#season-particles[data-fx="heart"] i { color: #e0426b; font-size: 14px; text-shadow: 0 0 10px rgba(224,66,107,.6); }
 @media (prefers-reduced-motion: reduce) {
   .season-badge { animation: none; }
 }
@@ -899,28 +899,110 @@ html[data-season] body::before {
 }
 .journal-tab { transition: background .3s ease, color .3s ease, border-color .3s ease, transform .2s ease, box-shadow .3s ease; }
 .journal-tab:hover { transform: translateY(-2px); }
-.journal-tab.active { box-shadow: 0 6px 18px color-mix(in srgb, var(--cat) 35%, transparent); }
 @media (prefers-reduced-motion: reduce) {
   #journal-sections { transition: none; }
   #journal-sections.view-in .category-section, #journal-sections.view-in .journal-header-row { animation: none; }
 }
 
+/* ── Category images (icons) ───────────────────────────── */
+.cat-img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+.journal-tab { display: inline-flex; align-items: center; gap: 8px; }
+.journal-tab .cat-img { width: 22px; height: 22px; flex: none; }
+.category-section-icon { width: 48px; height: 48px; flex: none; overflow: hidden; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+.category-card .cat-icon { overflow: hidden; }
+.category-card .cat-icon .cat-img { width: 100%; height: 100%; }
+.page-hero-title .cat-img { display: inline-block; width: .75em; height: .75em; vertical-align: -.06em; margin-right: .18em; }
 
-/* ── Card halo (light follows the pointer) ─────────────── */
-.blog-card, .category-card { position: relative; }
+/* ── Navigation bar follows the theme (readable on dark themes) ── */
+.site-nav { background: color-mix(in srgb, var(--bg) 90%, transparent); }
+
+/* ── Neon halo ─────────────────────────────────────────── */
+/* --neon is the vivid core colour, --cat the category colour */
+.blog-card, .category-card, .journal-tab {
+  --neon: color-mix(in srgb, var(--cat, var(--accent)) 72%, #fff);
+}
+@supports (color: oklch(from red l c h)) {
+  .blog-card, .category-card, .journal-tab {
+    --neon: oklch(from var(--cat, var(--accent)) 0.78 0.2 h);   /* same hue, full neon brightness */
+  }
+}
+.blog-card, .category-card { position: relative; isolation: isolate; }
+/* glowing edge that is brightest near the pointer */
+.blog-card::before, .category-card::before {
+  content: ''; position: absolute; inset: 0; z-index: 4; pointer-events: none;
+  border-radius: inherit; padding: 1.5px;
+  background: radial-gradient(220px circle at var(--mx, 50%) var(--my, 0%), var(--neon), transparent 70%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+  opacity: 0; transition: opacity .35s ease;
+}
+/* faint inner light under the pointer */
 .blog-card::after, .category-card::after {
   content: ''; position: absolute; inset: 0; z-index: 3; pointer-events: none;
+  background: radial-gradient(200px circle at var(--mx, 50%) var(--my, 0%), color-mix(in srgb, var(--neon) 16%, transparent), transparent 70%);
   opacity: 0; transition: opacity .35s ease;
-  background: radial-gradient(240px circle at var(--mx, 50%) var(--my, 30%),
-              color-mix(in srgb, var(--cat, var(--accent)) 17%, transparent), transparent 70%);
 }
-.blog-card:hover { box-shadow: 0 14px 38px color-mix(in srgb, var(--cat, var(--accent)) 26%, transparent), 0 0 0 1px color-mix(in srgb, var(--cat, var(--accent)) 38%, transparent); }
-@media (hover: hover) {
-  .blog-card:hover::after, .category-card:hover::after { opacity: 1; }
+.blog-card:hover, .category-card:hover {
+  border-color: color-mix(in srgb, var(--neon) 55%, transparent);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--neon) 45%, transparent),
+    0 0 10px color-mix(in srgb, var(--neon) 55%, transparent),
+    0 0 26px color-mix(in srgb, var(--neon) 42%, transparent),
+    0 0 64px color-mix(in srgb, var(--neon) 26%, transparent);
+  animation: neon-breathe 3.2s ease-in-out infinite;
+}
+.blog-card:hover::before, .blog-card:hover::after,
+.category-card:hover::before, .category-card:hover::after { opacity: 1; }
+.blog-card:hover .card-tag { box-shadow: 0 0 12px color-mix(in srgb, var(--neon) 70%, transparent); }
+@keyframes neon-breathe {
+  0%, 100% { filter: brightness(1); }
+  50%      { filter: brightness(1.08); }
+}
+/* neon tube look for the selected / hovered category tab */
+.journal-tab.active {
+  box-shadow: 0 0 4px var(--neon), 0 0 14px color-mix(in srgb, var(--neon) 75%, transparent), 0 0 34px color-mix(in srgb, var(--neon) 40%, transparent);
+  text-shadow: 0 0 8px rgba(255,255,255,.55);
+}
+.journal-tab:not(.active):hover {
+  box-shadow: 0 0 8px color-mix(in srgb, var(--neon) 55%, transparent), inset 0 0 8px color-mix(in srgb, var(--neon) 18%, transparent);
+  text-shadow: 0 0 8px color-mix(in srgb, var(--neon) 70%, transparent);
 }
 @media (hover: none) {
-  .blog-card:active::after, .category-card:active::after { opacity: 1; }
+  .blog-card:active::before, .blog-card:active::after,
+  .category-card:active::before, .category-card:active::after { opacity: 1; }
+  .blog-card:active { box-shadow: 0 0 10px color-mix(in srgb, var(--neon) 55%, transparent), 0 0 30px color-mix(in srgb, var(--cat) 40%, transparent); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .blog-card::after, .category-card::after { transition: none; }
+  .blog-card:hover, .category-card:hover { animation: none; }
+  .blog-card::before, .blog-card::after, .category-card::before, .category-card::after { transition: none; }
 }
+
+/* Mobile: category tabs on a single swipeable row (less screen taken, nothing hidden) */
+@media (max-width: 700px) {
+  .journal-tabs { flex-wrap: nowrap; overflow-x: auto; padding-top: 14px; padding-bottom: 16px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .journal-tabs::-webkit-scrollbar { display: none; }
+  .journal-tab { flex: none; white-space: nowrap; padding: 8px 16px; }
+}
+
+
+/* ── Admin: same neon polish ───────────────────────────── */
+.admin-pane.active { animation: view-rise .45s cubic-bezier(.2,.7,.2,1) both; }
+.sidebar-item { transition: background .25s ease, color .25s ease, border-color .25s ease, text-shadow .25s ease; }
+.sidebar-item.active {
+  text-shadow: 0 0 10px color-mix(in srgb, var(--accent) 65%, transparent);
+  box-shadow: inset 3px 0 14px -6px var(--accent);
+}
+.admin-card, .stat-box { position: relative; transition: box-shadow .3s ease, border-color .3s ease, transform .25s ease; }
+.admin-card:hover, .stat-box:hover {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent), 0 0 22px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.stat-box:hover { transform: translateY(-2px); }
+.stat-num { text-shadow: 0 0 14px color-mix(in srgb, var(--accent) 45%, transparent); }
+.btn-save { transition: box-shadow .3s ease, transform .2s ease, opacity .2s; }
+.btn-save:hover { opacity: 1; transform: translateY(-1px); box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 70%, transparent), 0 0 26px color-mix(in srgb, var(--accent) 40%, transparent); }
+.swatch, .font-pill { transition: transform .2s ease, box-shadow .25s ease, border-color .25s ease; }
+.swatch:hover { transform: scale(1.12); }
+.swatch.active { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent), 0 0 18px var(--accent); }
+.font-pill.active { box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 55%, transparent); }
+@media (prefers-reduced-motion: reduce) { .admin-pane.active { animation: none; } }

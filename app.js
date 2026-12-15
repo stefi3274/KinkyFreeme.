@@ -243,7 +243,7 @@ const KFM_Season = {
     return this.LIST[cfg.mode] ? cfg.mode : this.auto();
   },
   clear() {
-    document.querySelectorAll('.season-badge, #season-fx').forEach(n => n.remove());
+    document.querySelectorAll('.season-badge, #season-particles').forEach(n => n.remove());
     document.documentElement.removeAttribute('data-season');
     document.documentElement.style.removeProperty('--season');
   },
@@ -275,7 +275,7 @@ const KFM_Season = {
     const small = window.innerWidth < 700;
     const n = reading ? 6 : (small ? 9 : 16);
     const box = document.createElement('div');
-    box.id = 'season-fx';
+    box.id = 'season-particles';
     box.setAttribute('aria-hidden', 'true');
     box.dataset.fx = S.fx;
     for (let i = 0; i < n; i++) {
