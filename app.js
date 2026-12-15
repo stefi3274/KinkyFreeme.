@@ -23,6 +23,8 @@ const KFM = {
   cat(tag)      { return this.CATS.find(c => c.key === tag); },
   tagLabel(tag) { const c = this.cat(tag); return c ? c.label : tag; },
   tagColor(tag) { const c = this.cat(tag); return c ? c.color : '#b05470'; },
+  // Small thumbnail (created at upload) for cards; saves Supabase bandwidth. Falls back to the original.
+  thumb(url) { return (url && /\/uploads\/[^/]+\.jpg$/i.test(url)) ? url.replace(/\.jpg$/i, '_t.jpg') : url; },
   catImg(tag)   { return `<img class="cat-img" src="cat-${tag}.jpg" alt="">`; },
   slugify(text) {
     return (text || '')
@@ -107,7 +109,7 @@ function readingTime(body) {
 function buildCard(post) {
   const label = KFM.tagLabel(post.tag);
   const img   = post.photo_url
-    ? `<img src="${post.photo_url}" alt="${post.title}" loading="lazy">`
+    ? `<img src="${KFM.thumb(post.photo_url)}" alt="${post.title}" loading="lazy" onerror="this.onerror=null;this.src='${post.photo_url}'">`
     : `<div class="card-img-placeholder">${label[0]}</div>`;
   const excerpt = (post.body || '').replace(/\n/g,' ').substring(0,160) + '…';
   return `
@@ -156,6 +158,7 @@ function markActiveNav() {
 document.addEventListener('DOMContentLoaded', async () => {
   initAgeGate();
   markActiveNav();
+  KFM_Season.apply(KFM_Season.cached());   // instant, from cache (no flash)
   await loadPublicDesign();
 });
 
@@ -189,7 +192,7 @@ const PUB_FONTS = {
 
 async function loadPublicDesign() {
   try {
-    const { data } = await _sb.from('settings').select('theme,font,font_size').eq('id',1).single();
+    const { data } = await _sb.from('settings').select('*').eq('id',1).single();
     if (!data) return;
     const vars = {};
     if (data.theme && PUB_THEMES[data.theme]) Object.assign(vars, PUB_THEMES[data.theme]);
@@ -197,5 +200,118 @@ async function loadPublicDesign() {
     if (data.font_size) vars['--font-size-base'] = data.font_size + 'px';
     Object.entries(vars).forEach(([k,v]) => document.documentElement.style.setProperty(k,v));
     try { localStorage.setItem('kfm_theme_cache', JSON.stringify(vars)); } catch(e) {}
+    KFM_Season.save({ mode: data.season_mode || 'auto', fx: data.season_fx !== false });
+    KFM_Season.apply(KFM_Season.cached());
   } catch(e) { /* fail silently */ }
 }
+
+
+// ══ SEASONS ═════════════════════════════════════════════════
+// Detects the season (or a special occasion) from today's date and adds a small
+// glyph next to the logo, a soft halo and a few gently drifting particles.
+// Admin can set: auto | off | spring | summer | autumn | winter | valentine | halloween | christmas
+const KFM_Season = {
+  LIST: {
+    spring:    { label:'Spring',        glyph:'✿', color:'#e58fb0', fx:'petal'  },
+    summer:    { label:'Summer',        glyph:'☀', color:'#f0b429', fx:'sun'    },
+    autumn:    { label:'Autumn',        glyph:'❦', color:'#d9792b', fx:'leaf'   },
+    winter:    { label:'Winter',        glyph:'❄', color:'#7fb6e6', fx:'snow'   },
+    valentine: { label:'Valentine',     glyph:'♥', color:'#e0426b', fx:'heart'  },
+    halloween: { label:'Halloween',     glyph:'☾', color:'#f07b1d', fx:'ember'  },
+    christmas: { label:'Christmas',     glyph:'✦', color:'#d4af6e', fx:'snow'   }
+  },
+  // Northern hemisphere calendar. Occasions win over seasons.
+  auto(d) {
+    d = d || new Date();
+    const m = d.getMonth() + 1, day = d.getDate(), md = m * 100 + day;
+    if (md >= 201 && md <= 214)  return 'valentine';
+    if (md >= 1020 && md <= 1031) return 'halloween';
+    if (md >= 1210 && md <= 1226) return 'christmas';
+    if (md >= 320 && md <= 620)  return 'spring';
+    if (md >= 621 && md <= 922)  return 'summer';
+    if (md >= 923 && md <= 1220) return 'autumn';
+    return 'winter';
+  },
+  cached() {
+    try { return JSON.parse(localStorage.getItem('kfm_season') || 'null') || { mode:'auto', fx:true }; }
+    catch(e) { return { mode:'auto', fx:true }; }
+  },
+  save(cfg) { try { localStorage.setItem('kfm_season', JSON.stringify(cfg)); } catch(e) {} },
+  resolve(cfg) {
+    cfg = cfg || this.cached();
+    if (cfg.mode === 'off') return null;
+    return this.LIST[cfg.mode] ? cfg.mode : this.auto();
+  },
+  clear() {
+    document.querySelectorAll('.season-badge, #season-fx').forEach(n => n.remove());
+    document.documentElement.removeAttribute('data-season');
+    document.documentElement.style.removeProperty('--season');
+  },
+  apply(cfg) {
+    this.clear();
+    const key = this.resolve(cfg);
+    if (!key) return;
+    const S = this.LIST[key];
+    const root = document.documentElement;
+    root.setAttribute('data-season', key);
+    root.style.setProperty('--season', S.color);
+
+    // badge next to the logo
+    const logo = document.querySelector('.nav-logo');
+    if (logo) {
+      const b = document.createElement('span');
+      b.className = 'season-badge';
+      b.title = S.label;
+      b.setAttribute('aria-label', S.label);
+      b.textContent = S.glyph;
+      logo.appendChild(b);
+    }
+
+    // drifting particles (skipped for reduced motion, admin, or when switched off)
+    const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const isAdmin = /admin/i.test(location.pathname);
+    if (calm || isAdmin || (cfg && cfg.fx === false)) return;
+    const reading = /post/i.test(location.pathname);
+    const small = window.innerWidth < 700;
+    const n = reading ? 6 : (small ? 9 : 16);
+    const box = document.createElement('div');
+    box.id = 'season-fx';
+    box.setAttribute('aria-hidden', 'true');
+    box.dataset.fx = S.fx;
+    for (let i = 0; i < n; i++) {
+      const p = document.createElement('i');
+      const r = Math.random;
+      p.style.setProperty('--x',  (r() * 100).toFixed(1) + 'vw');
+      p.style.setProperty('--s',  (0.6 + r() * 0.9).toFixed(2));
+      p.style.setProperty('--d',  (11 + r() * 12).toFixed(1) + 's');
+      p.style.setProperty('--dl', (-r() * 20).toFixed(1) + 's');
+      p.style.setProperty('--dr', ((r() - 0.5) * 140).toFixed(0) + 'px');
+      p.style.setProperty('--rt', (180 + r() * 360).toFixed(0) + 'deg');
+      if (S.fx === 'heart') p.textContent = '♥';
+      box.appendChild(p);
+    }
+    document.body.appendChild(box);
+  }
+};
+
+
+// ══ CARD HALO ══════════════════════════════════════════════
+// The light on a card follows the pointer (or the finger).
+(function () {
+  let raf = 0, card = null, x = 0, y = 0;
+  function paint() {
+    raf = 0;
+    if (!card) return;
+    const r = card.getBoundingClientRect();
+    card.style.setProperty('--mx', (x - r.left) + 'px');
+    card.style.setProperty('--my', (y - r.top) + 'px');
+  }
+  function track(e) {
+    const el = e.target.closest && e.target.closest('.blog-card, .category-card');
+    if (!el) return;
+    card = el; x = e.clientX; y = e.clientY;
+    if (!raf) raf = requestAnimationFrame(paint);
+  }
+  document.addEventListener('pointermove', track, { passive: true });
+  document.addEventListener('pointerdown', track, { passive: true });
+})();
