@@ -20,6 +20,9 @@ const KFM = {
     { key:'submission',     label:'Submission',     color:'#7a5aa6', desc:'The radical freedom found in conscious surrender.' },
     { key:'bdsm',           label:'Kink',           color:'#a63a4a', desc:'Exploring power, pleasure, and consent with intention.' }
   ],
+  // Photo entrance styles. Neighbouring articles always get a different one.
+  REVEALS: ['curtain','iris','focus','rise','diagonal','tilt','pan','develop'],
+  revealStyle(id) { const n = parseInt(id, 10) || 0; return this.REVEALS[((n * 3) + 1) % this.REVEALS.length]; },
   cat(tag)      { return this.CATS.find(c => c.key === tag); },
   tagLabel(tag) { const c = this.cat(tag); return c ? c.label : tag; },
   tagColor(tag) { const c = this.cat(tag); return c ? c.color : '#b05470'; },
@@ -113,7 +116,7 @@ function buildCard(post) {
     : `<div class="card-img-placeholder">${label[0]}</div>`;
   const excerpt = (post.body || '').replace(/\n/g,' ').substring(0,160) + '…';
   return `
-    <article class="blog-card anim-reveal" style="--cat:${KFM.tagColor(post.tag)}" onclick="openPost(${post.id}, '${KFM.slugify(post.title)}')">
+    <article class="blog-card anim-reveal" data-reveal="${KFM.revealStyle(post.id)}" style="--cat:${KFM.tagColor(post.tag)}" onclick="openPost(${post.id}, '${KFM.slugify(post.title)}')">
       <div class="blog-card-img">${img}</div>
       <div class="blog-card-body">
         <div class="card-tag">${label}</div>
@@ -314,4 +317,26 @@ const KFM_Season = {
   }
   document.addEventListener('pointermove', track, { passive: true });
   document.addEventListener('pointerdown', track, { passive: true });
+})();
+
+
+// ══ PHOTO PARALLAX ═════════════════════════════════════════
+// Photos drift slightly against the scroll, which gives depth. Only cards on screen are updated.
+(function () {
+  if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  let raf = 0;
+  function update() {
+    raf = 0;
+    const vh = window.innerHeight;
+    document.querySelectorAll('.blog-card.revealed .blog-card-img').forEach(box => {
+      const r = box.getBoundingClientRect();
+      if (r.bottom < -50 || r.top > vh + 50) return;
+      const p = (r.top + r.height / 2 - vh / 2) / vh;          // -1 .. 1
+      box.style.setProperty('--py', (p * -14).toFixed(1) + 'px');
+    });
+  }
+  function tick() { if (!raf) raf = requestAnimationFrame(update); }
+  window.addEventListener('scroll', tick, { passive: true });
+  window.addEventListener('resize', tick, { passive: true });
+  setInterval(tick, 700);   // picks up cards revealed after a category change
 })();

@@ -172,8 +172,8 @@ function getFingerprint() {
   const isPremium = post.premium === 'yes';
 
   const cover = post.photo_url
-    ? `<div class="post-cover"><img src="${post.photo_url}" alt="${post.title}"></div>`
-    : `<div class="post-cover"><div class="post-cover-placeholder">✦</div></div>`;
+    ? `<div class="post-cover" data-reveal="${KFM.revealStyle(post.id)}"><img src="${post.photo_url}" alt="${post.title}"></div>`
+    : `<div class="post-cover" data-reveal="${KFM.revealStyle(post.id)}"><div class="post-cover-placeholder">✦</div></div>`;
 
   let bodyHtml;
   if (isPremium && !isMember) {
